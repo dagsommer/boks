@@ -56,7 +56,13 @@ checkout wholesale rather than reassembled by hand.
 
 ## The schema version, and why it is not the newest one
 
-`ManifestVersion: 1.12.0`.
+`ManifestVersion: 1.28.0`.
+
+> [!NOTE]
+> Was `1.12.0` until winget-pkgs PR #445618 was closed with the bot comment *"This manifest
+> version has been depreciated. Please use version 1.28.0."* The community repository's
+> accepted version moved; the notes below describe the 1.12.0-era state and the rule still
+> holds: track what winget-pkgs demands, not winget-cli's `latest/`.
 
 This is deliberately *not* the newest schema Microsoft publishes, and picking the newest is
 the obvious mistake. The schemas live in **`microsoft/winget-cli`**, not in winget-pkgs

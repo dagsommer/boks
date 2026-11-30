@@ -47,7 +47,7 @@
 #| of the manifest rather than to the person who just installed Boks. docs/install.md is
 #| where that belongs and is where it still is.
 # Created by packaging/winget/render.sh in github.com/dagsommer/boks
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: dagsommer.boks
 PackageVersion: {{VERSION}}
@@ -108,4 +108,4 @@ Documentations:
 - DocumentLabel: Troubleshooting
   DocumentUrl: https://dagsommer.github.io/boks/troubleshooting/
 ManifestType: defaultLocale
-ManifestVersion: 1.12.0
+ManifestVersion: 1.28.0

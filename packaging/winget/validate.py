@@ -50,7 +50,7 @@ import yaml
 # newest schema in winget-cli — that repository's latest/ runs ahead of what the community
 # repository accepts — so this constant tracks winget-pkgs, and the templates and this file
 # must be changed together.
-MANIFEST_VERSION = "1.12.0"
+MANIFEST_VERSION = "1.28.0"
 
 SCHEMA_BASE = (
     "https://raw.githubusercontent.com/microsoft/winget-cli/master/schemas/JSON/manifests"
