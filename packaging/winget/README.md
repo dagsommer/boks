@@ -419,6 +419,16 @@ release's publish date.
 None of this is currently exercised by anything in this repository, and none of it should be
 turned on without a person deciding to.
 
+## The submission workflow we do use
+
+`.github/workflows/winget-submit.yml` is the automation that avoids the Komac defect above: it
+renders the manifests with `render.sh`, validates them against the schemas, puts them on a
+branch of the fork and opens the winget-pkgs pull request. It is run by hand
+(`gh workflow run winget-submit.yml -f tag=vX.Y.Z`) for the releases worth submitting, needs the
+`WINGET_PKGS_TOKEN` secret and `WINGET_FORK_OWNER` variable described at the top of the file,
+and leaves the two "tested locally with winget" checkboxes unticked, because those need Windows:
+[`TESTING.md`](TESTING.md) is the procedure for running them first.
+
 ## What is still missing before any of this can be submitted
 
 Both items that used to be on this list are done. `v0.1.1` is published and not a draft, so

@@ -1,0 +1,195 @@
+# Open the winget-pkgs pull request for a release.
+#
+# WHY THIS IS NOT winget-releaser. vedantmgoyal9/winget-releaser drives Komac, and Komac cannot
+# describe this archive: it auto-detects the nested installer only when exactly one extension
+# in the zip has exactly one file, and boks_<v>_windows_amd64.zip carries six .exe files, so it
+# would write `InstallerType: zip` with no NestedInstallerFiles and no PortableCommandAlias.
+# That is the "blocking defect" in packaging/winget/README.md. This workflow renders the
+# manifests with our own packaging/winget/render.sh instead, which is what the merged
+# dagsommer.boks 0.1.23 was made from, and only does the part that needs a token: put the files
+# on a branch of the fork and open the pull request.
+#
+# WHY IT IS RUN BY HAND. winget-pkgs needs a human moderator for every pull request, and this
+# repository ships patch releases often; one pull request per release would be a request on
+# strangers' time per tag. Run it for the releases worth submitting. release.yml dispatches
+# homebrew.yml for every tag; wiring this one in the same way is one `gh workflow run` step if
+# that is ever the right trade.
+#
+# WHAT IT DOES NOT CHECK. `winget validate` and `winget install --manifest` need Windows, so the
+# pull request body leaves those two boxes unticked rather than claiming them. Run
+# packaging/winget/TESTING.md on a Windows machine first if you want to tick them.
+#
+# SETUP, ONCE. Secret WINGET_PKGS_TOKEN: a *classic* personal access token with `public_repo`,
+# owned by the account that owns the winget-pkgs fork. Fine-grained tokens cannot work (the
+# resource owner would have to be microsoft) and neither can GITHUB_TOKEN. Classic tokens
+# cannot be narrowed to a repository, so use a dedicated bot account whose only write access
+# is its own fork; see "If it is ever wired in, these are the terms" in packaging/winget/README.md.
+# Variable WINGET_FORK_OWNER: that account's login. Without the secret the workflow stops at its
+# first step with a message, so it cannot fail a release for want of a token.
+name: winget-submit
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to submit, e.g. v0.2.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winget-submit-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Open the winget-pkgs pull request
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the token is configured
+        env:
+          TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
+          FORK_OWNER: ${{ vars.WINGET_FORK_OWNER }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ] || [ -z "$FORK_OWNER" ]; then
+            echo "::error::Set the WINGET_PKGS_TOKEN secret and the WINGET_FORK_OWNER variable; see the comment at the top of this workflow."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Read the version from the tag
+        id: version
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$INPUT_TAG" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "::error::expected a vX.Y.Z release tag, got '$INPUT_TAG'" >&2; exit 1 ;;
+          esac
+          case "$INPUT_TAG" in
+            *-*) echo "::error::$INPUT_TAG is a prerelease; winget-pkgs gets stable releases only" >&2; exit 1 ;;
+          esac
+          echo "version=${INPUT_TAG#v}" >>"$GITHUB_OUTPUT"
+
+      # A published, non-draft release is required: winget's pipeline downloads the archive and
+      # compares the hash, so a draft's URL would fail it. `gh release view` fails on neither a
+      # draft nor a missing release unless asked, so the draft flag is read explicitly.
+      - name: Check the release is published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+          if [ "$draft" != "false" ]; then
+            echo "::error::$TAG is a draft release; its assets are not publicly downloadable" >&2
+            exit 1
+          fi
+
+      - name: Look for an existing submission
+        id: existing
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          found="$(gh pr list --repo microsoft/winget-pkgs --state all \
+            --search "dagsommer.boks version ${VERSION} in:title" \
+            --json number,title,state --jq '.[] | select(.title | test("dagsommer.boks version '"${VERSION}"'$")) | "#\(.number) \(.state)"')"
+          if [ -n "$found" ]; then
+            echo "::error::winget-pkgs already has a pull request for ${VERSION}: ${found}" >&2
+            exit 1
+          fi
+
+      - name: Download SHA256SUMS and pick the Windows zip's digest
+        id: digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir dist/
+          # The exact file name: boks-runtime_<v>_windows_amd64.zip is a second asset that a
+          # looser match would also take.
+          digest="$(awk -v f="boks_${VERSION}_windows_amd64.zip" '$2 == f { print toupper($1) }' dist/SHA256SUMS)"
+          case "$digest" in
+            [0-9A-F][0-9A-F]*) [ "${#digest}" -eq 64 ] || { echo "::error::bad digest '$digest'" >&2; exit 1; } ;;
+            *) echo "::error::no SHA256SUMS entry for boks_${VERSION}_windows_amd64.zip" >&2; exit 1 ;;
+          esac
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
+
+      - name: Install the validator's dependencies
+        run: python3 -m pip install --no-input 'jsonschema==4.25.1' 'PyYAML==6.0.3'
+
+      - name: Render the manifests and validate them against winget's schemas
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+          BOKS_WINGET_REQUIRE_VALIDATION: "1"
+        run: |
+          set -euo pipefail
+          packaging/winget/render.sh "$VERSION" "$DIGEST" "$PWD/dist/winget"
+          ls -l "dist/winget/manifests/d/dagsommer/boks/${VERSION}/"
+
+      - name: Put the manifests on a branch of the fork and open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
+          FORK_OWNER: ${{ vars.WINGET_FORK_OWNER }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          fork="${FORK_OWNER}/winget-pkgs"
+          branch="dagsommer.boks-${VERSION}"
+          dir="manifests/d/dagsommer/boks/${VERSION}"
+          title="New version: dagsommer.boks version ${VERSION}"
+
+          # The fork must already exist under that exact name; nothing here creates it.
+          gh api "repos/${fork}" --jq .full_name >/dev/null
+
+          gh api -X POST "repos/${fork}/merge-upstream" -f branch=master --jq .message
+          base="$(gh api "repos/${fork}/git/ref/heads/master" --jq .object.sha)"
+          gh api -X POST "repos/${fork}/git/refs" -f "ref=refs/heads/${branch}" -f "sha=${base}" --jq .ref
+
+          # The contents API stores the bytes as given, which keeps render.sh's CRLF line
+          # endings: winget-pkgs' validators expect them.
+          for f in "dist/winget/${dir}"/*.yaml; do
+            gh api -X PUT "repos/${fork}/contents/${dir}/$(basename "$f")" \
+              -f "message=${title}" -f "branch=${branch}" \
+              -f "content=$(base64 <"$f" | tr -d '\n')" --jq .content.path
+          done
+
+          cat >pr-body.md <<EOF
+          ## 📖 Description
+
+          New version of **dagsommer.boks**: **${VERSION}**.
+
+          Boks runs coding agents and other untrusted developer tooling inside isolated microVMs on your own machine (on Windows, on the Windows Hypervisor Platform). Open source, Apache-2.0: https://github.com/dagsommer/boks
+
+          The installer is the release's portable zip (\`boks_${VERSION}_windows_amd64.zip\`); \`boks.exe\` is exposed through \`PortableCommandAlias: boks\`. The manifests are rendered from the same templates as the merged previous version and differ from it only in the version, release date, URLs and \`InstallerSha256\`, which is taken from the release's \`SHA256SUMS\`.
+
+          ## ✅ Checklist
+
+          - [ ] Signed the [Contributor License Agreement](https://cla.opensource.microsoft.com)
+          - [ ] Linked to an issue (if applicable)
+
+          ## 📦 Manifest Checklist
+
+          - [x] Checked that there aren't other open [pull requests](https://github.com/microsoft/winget-pkgs/pulls) for the same manifest update/change
+          - [x] This PR only modifies one (1) manifest
+          - [ ] Validated manifest locally with \`winget validate --manifest <path>\`
+          - [ ] Tested manifest locally with \`winget install --manifest <path>\`
+          - [x] Manifest conforms to the [1.28 schema](https://github.com/microsoft/winget-pkgs/tree/master/doc/manifest/schema/1.28.0)
+
+          Opened by a script from the release workflow's output. The manifests were checked against the 1.28.0 JSON schemas; \`winget validate\` and \`winget install --manifest\` were not run by it.
+          EOF
+          gh pr create --repo microsoft/winget-pkgs \
+            --head "${FORK_OWNER}:${branch}" --base master \
+            --title "$title" --body-file pr-body.md
