@@ -10,13 +10,13 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-ARG DROID_VERSION=1.17.2
+ARG DROID_VERSION=1.23.0
 # From https://downloads.factory.ai/factory-cli/releases/${DROID_VERSION}/linux/<arch>/droid.sha256
 #
 # amd64 uses the vendor's "-baseline" build: the installer picks between it and an AVX2 build
 # by reading /proc/cpuinfo, which a Dockerfile cannot do for a guest that does not exist yet.
-ARG DROID_SHA256_AMD64=68d0296a4a0bef2ada3b21276d32e6aec4f8a0c044a209d8cb79d95c0d38196e
-ARG DROID_SHA256_ARM64=f24b0028e11726a16f9349251ad565ea1f825976e2cb6443583a9180027dd095
+ARG DROID_SHA256_AMD64=c26c382017f81a8d2f8670bcd416bb0d4ae3ec38d5b5eb94673af89a57d99067
+ARG DROID_SHA256_ARM64=41d8ce14e6e81eb72917c4d4bc1e2e23162ef04944eb59f3d3fa7ee136186281
 
 RUN set -eux; \
     case "$(dpkg --print-architecture)" in \
