@@ -9,14 +9,14 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-ARG OPENCODE_VERSION=1.19.6
+ARG OPENCODE_VERSION=2.4.5
 # sha256 of the release tarballs, recorded at the version above. A bump changes these lines,
 # which is the point: the diff is what a reviewer checks.
 #
 # The amd64 asset is the "baseline" build. The vendor also publishes an AVX2 one, but a
 # Dockerfile cannot know what the guest CPU will be — the baseline binary runs on any x86-64.
-ARG OPENCODE_SHA256_AMD64=8443113b3f3dfebf8b0fa91c4377e5519a62b9231732d9344a5df001e4a852b3
-ARG OPENCODE_SHA256_ARM64=5b68c1f4c5e75b4134e664cc8f36d634d64208d4fcfe5bcf3b48bab699c2dbac
+ARG OPENCODE_SHA256_AMD64=51a439e5522d4dd05c2ac8e97cf3cfddeffdc3d4116f644acb901741d940fdff
+ARG OPENCODE_SHA256_ARM64=d9728b00903624972871c9c19d5c66a1851f8499d532c93666acf5a465454a5e
 
 RUN set -eux; \
     case "$(dpkg --print-architecture)" in \
