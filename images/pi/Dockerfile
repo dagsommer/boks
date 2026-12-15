@@ -22,11 +22,11 @@ FROM ${BASE_IMAGE}
 
 USER root
 
-ARG PI_VERSION=1.6.0
+ARG PI_VERSION=1.10.0
 # From https://registry.npmjs.org/@earendil-works/pi-coding-agent/${PI_VERSION}
 # The npm registry provides a SHA-1 shasum (called "shasum"); we verify with sha512
 # from the SRI integrity field instead.
-ARG PI_INTEGRITY=sha512-zX1BVEsshx7A2MRuQ6jfr3RJGWw4Wn+vLq5ZfmlvS1RskhRmByaSZVXH/zcwRrWHO7qPgs98pNCbPOEti/t0fQ==
+ARG PI_INTEGRITY=sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg==
 
 RUN set -eux; \
     # Download the npm tarball.
