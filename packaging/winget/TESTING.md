@@ -88,13 +88,20 @@ boks --version
 boks doctor
 ```
 
-Expected: `boks` resolves to a path under `%LOCALAPPDATA%\Microsoft\WinGet\Links` (a link to the
-extracted `boks.exe`), `boks --version` prints `boks v0.2.1`, and `boks doctor` runs. Doctor may
+Expected: `boks` resolves under `%LOCALAPPDATA%\Microsoft\WinGet\Packages\dagsommer.boks__*\` (the
+zip holds several executables that must sit together, so winget adds that directory to the user
+PATH instead of making a link in `Links`; a 2026-12 test on winget 1.30 confirmed this),
+`boks --version` prints `boks 0.2.1` (no `v`), and `boks doctor` runs. Doctor may
 report a failing check if the Windows Hypervisor Platform is off or this is a virtual machine
 without nested virtualisation; that is information, not a failure of the package. Paste its whole
 output.
 
 ## 5. Uninstall
+
+Known and not ours: after a successful uninstall winget prints "Review PATH ... Existing entries were
+preserved because WinGet cannot establish their ownership" and leaves the package directory in the
+user PATH. That is winget's PATH handling for a multi-file zip; it is harmless, and not something a
+manifest field changes.
 
 The winget-pkgs pipeline installs **and uninstalls** the package, and on 0.1.x
 `winget uninstall dagsommer.boks` by identifier failed after a `--manifest` install. Try each of
