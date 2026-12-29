@@ -35,6 +35,14 @@ hand-written entry that stands in for a history from before the first tag.
 
 <!-- release-notes: generated entries are inserted directly below this line -->
 
+## v0.2.2 — 2026-12-29
+
+[Commits](https://github.com/dagsommer/boks/compare/v0.2.1...v0.2.2), 1 of them.
+
+### Added
+
+- paste images into Claude Code and Copilot CLI: `--clipboard-image` (or `BOKS_CLIPBOARD_IMAGE=1`) lets a sandbox read the PNG on the host clipboard through the proxy. Off by default; while it is on, any process in the sandbox can read that image. Needs the 0.2.2 images.
+
 ## v0.2.1 — 2026-11-23
 
 [Commits](https://github.com/dagsommer/boks/compare/v0.2.0...v0.2.1), 8 of them.
