@@ -1,0 +1,112 @@
+From c3a98ee9bed3b32dbec82352a62857b667b4b9ec Mon Sep 17 00:00:00 2001
+From: Dag Sommer <dagaleks@me.com>
+Date: Tue, 29 Dec 2026 18:00:07 +0100
+Subject: [PATCH] mount/manager: restore a writable layer's size after
+ formatting it
+
+The Windows mkfs.ext4 leaves the image shorter than the size it formatted for, by whole
+block groups (384 MiB of a 16 GiB image), so the guest refuses to mount it: 'bad geometry:
+block count 4194304 exceeds size of device'. What lies past the end is a hole, which reads
+as zeroes, so extend the file back to the size it was truncated to.
+---
+ core/mount/manager/mkfs.go      | 36 +++++++++++++++++++++++++++++++++
+ core/mount/manager/mkfs_test.go | 28 +++++++++++++++++++++++++
+ 2 files changed, 64 insertions(+)
+
+diff --git a/core/mount/manager/mkfs.go b/core/mount/manager/mkfs.go
+index fbeffbc..797735c 100644
+--- a/core/mount/manager/mkfs.go
++++ b/core/mount/manager/mkfs.go
+@@ -250,6 +250,10 @@ func (t *mkfs) Transform(ctx context.Context, m mount.Mount, a []mount.ActiveMou
+ 			discardUnformatted(ctx, r, subpath, m.Source)
+ 			return mount.Mount{}, fmt.Errorf("failed format %q: %w", m.Source, err)
+ 		}
++		if err := restoreImageSize(ctx, r, subpath, m.Source, size); err != nil {
++			discardUnformatted(ctx, r, subpath, m.Source)
++			return mount.Mount{}, err
++		}
+ 	} else {
+ 		return mount.Mount{}, fmt.Errorf("failed to stat %q: %w", m.Source, err)
+ 	}
+@@ -265,3 +269,35 @@ func createWritableImage(ctx context.Context, binary string, args ...string) err
+ 	}
+ 	return nil
+ }
++
++// restoreImageSize makes the image the length it was truncated to before it
++// was formatted.
++//
++// The filesystem is made for the size the file had, and the guest checks that
++// the device is at least that large ("bad geometry: block count N exceeds
++// size of device"). On Windows the mkfs.ext4 that ships ends up leaving the
++// file shorter than it found it -- by whole block groups, 384 MiB of a 16 GiB
++// image on the machine this was found on -- so a filesystem that formatted
++// without complaint could not be mounted. Whatever the formatter did, what
++// lies past the end is a hole, which reads as zeroes, which is what an
++// unwritten part of the image holds anyway, so extending the file back
++// repairs it rather than papering over it.
++func restoreImageSize(ctx context.Context, r *os.Root, subpath, source string, size int64) error {
++	fi, err := r.Stat(subpath)
++	if err != nil {
++		return fmt.Errorf("failed to stat formatted image %q: %w", source, err)
++	}
++	if fi.Size() >= size {
++		return nil
++	}
++	log.G(ctx).WithField("path", source).Warnf("formatting left the image %d bytes short of the %d requested; extending it", size-fi.Size(), size)
++	f, err := r.OpenFile(subpath, os.O_RDWR, 0)
++	if err != nil {
++		return fmt.Errorf("failed to reopen formatted image %q: %w", source, err)
++	}
++	defer f.Close()
++	if err := f.Truncate(size); err != nil {
++		return fmt.Errorf("failed to restore the size of %q: %w", source, err)
++	}
++	return nil
++}
+diff --git a/core/mount/manager/mkfs_test.go b/core/mount/manager/mkfs_test.go
+index 079ac2c..27b7ac5 100644
+--- a/core/mount/manager/mkfs_test.go
++++ b/core/mount/manager/mkfs_test.go
+@@ -20,6 +20,7 @@ import (
+ 	"os"
+ 	"os/exec"
+ 	"path/filepath"
++	"runtime"
+ 	"strings"
+ 	"testing"
+ 
+@@ -281,3 +282,30 @@ func TestSuperblockProbesCoverEveryCreatableFilesystem(t *testing.T) {
+ 		}
+ 	}
+ }
++
++// A formatter that leaves the image shorter than it found it -- the Windows
++// mkfs.ext4 does -- must not produce a filesystem bigger than its device.
++func TestMkfsRestoresAnImageTheFormatterShortened(t *testing.T) {
++	if runtime.GOOS == "windows" {
++		t.Skip("needs a shell script standing in for mkfs.ext4")
++	}
++	bin := t.TempDir()
++	script := "#!/bin/sh\nfor last; do :; done\ntruncate -s 4096 \"$last\"\n"
++	if err := os.WriteFile(filepath.Join(bin, "mkfs.ext4"), []byte(script), 0o755); err != nil {
++		t.Fatal(err)
++	}
++	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
++
++	tr, dir := newMkfsRoot(t)
++	m := mkfsMount(dir, "rwlayer.img", "ext4")
++	if _, err := tr.Transform(t.Context(), m, nil); err != nil {
++		t.Fatalf("Transform: %v", err)
++	}
++	fi, err := os.Stat(m.Source)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if fi.Size() != testImageSize {
++		t.Fatalf("image is %d bytes after formatting, want the %d it was sized to", fi.Size(), testImageSize)
++	}
++}
+-- 
+2.56.0
+

@@ -356,6 +356,28 @@ afterwards, so mkfs does not undo the flag.
 What is not yet run is this containerd build itself on Windows: the measurement above sets the
 flag by hand, where the patch sets it with the same FSCTL from inside the mount manager.
 
+### `0008` — restore a writable layer's size after formatting it
+
+Found on 2026-12-29 on a Windows VDI with Boks 0.2.2 from winget: **no sandbox booted.** The guest
+kernel logged `EXT4-fs (vdb): bad geometry: block count 4194304 exceeds size of device (4096003
+blocks)` and the mount failed with `invalid argument`. The `rwlayer.img` containerd created was
+16 GiB, formatted for 16 GiB, and **16777228288 bytes long afterwards** — 384 MiB short. Smaller
+`BOKS_WRITABLE_LAYER_SIZE` values failed identically, 8 GiB ending 1920 MiB short, 4 GiB 640 MiB,
+2 GiB 896 MiB: always whole 128 MiB block groups, plus three blocks, and the same on a rerun. So
+`mkfs.ext4.exe` formats for the size it finds and leaves the file shorter than it found it. Why
+is not known: the formatter is stock e2fsprogs 1.47.2 through its Win32 I/O manager, and nothing
+here has run it under a debugger.
+
+`0008` does not wait for that answer. After the format it compares the file's length with the size
+it truncated to and, when it is shorter, extends it back, with a warning in the daemon log. What
+lies past the end is a hole, which reads as zeroes, which is what an unwritten part of the image
+holds; the formatter's own writes are all inside the part that is there.
+
+**Verified:** `TestMkfsRestoresAnImageTheFormatterShortened` stands a script in for `mkfs.ext4`
+that truncates the file to 4 KiB; it fails without the patch and passes with it, and the package's
+other tests pass. **Not verified:** that this containerd build boots a sandbox on the machine
+above. That needs the next release, installed there.
+
 ## What actually works on Windows, and what does not
 
 Registering a plugin is not the same as it functioning. Reading the code:
@@ -914,7 +936,7 @@ Where a claim below was checked by running something, it says so.
 
 | Check | How | Result |
 | --- | --- | --- |
-| all seven patches apply to pristine v2.3.3, in order | `git apply --check`, then `git apply`, on a fresh v2.3.3 clone | clean |
+| all eight patches apply to pristine v2.3.3, in order | `git apply --check`, then `git apply`, on a fresh v2.3.3 clone | clean |
 | PE32+ x86-64 | `objdump -f` | `pei-x86-64` for `containerd.exe` and `ctr.exe` |
 | erofs plugins linked in | `strings` | `plugins/diff/erofs/plugin`, `plugins/snapshots/erofs/plugin` present, both arches |
 | existing plugins kept | `strings` | `plugins/snapshots/windows` still present |
