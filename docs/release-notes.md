@@ -35,6 +35,15 @@ hand-written entry that stands in for a history from before the first tag.
 
 <!-- release-notes: generated entries are inserted directly below this line -->
 
+## v0.2.3 — 2026-12-29
+
+[Commits](https://github.com/dagsommer/boks/compare/v0.2.2...v0.2.3), 2 of them.
+
+### Fixed
+
+- Windows: no sandbox booted on some machines. The `mkfs.ext4.exe` we ship leaves the writable-layer image shorter than the filesystem it formatted, and the guest refused the mount (`bad geometry: block count … exceeds size of device`). The containerd build now extends the image back to its size after formatting. Not yet confirmed on the machine that found it.
+- `boks doctor` starts the managed containerd the way `boks run` does, so a fresh install is no longer told "containerd unreachable" with exit code 1 before anything has tried to start it.
+
 ## v0.2.2 — 2026-12-29
 
 [Commits](https://github.com/dagsommer/boks/compare/v0.2.1...v0.2.2), 1 of them.
