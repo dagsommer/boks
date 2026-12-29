@@ -58,6 +58,7 @@ import (
 	"time"
 
 	"github.com/dagsommer/boks/internal/ca"
+	"github.com/dagsommer/boks/internal/clipboard"
 	"github.com/dagsommer/boks/internal/network"
 	"github.com/dagsommer/boks/internal/policy"
 	"github.com/dagsommer/boks/internal/ports"
@@ -165,6 +166,10 @@ type Spec struct {
 	// HostPorts are the ports on the host's loopback the sandbox may reach through the
 	// proxy as http://host.boks.internal:PORT. See proxy.HostName.
 	HostPorts []int `json:"host_ports,omitempty"`
+
+	// ClipboardImage lets the sandbox read the host clipboard's image through the proxy as
+	// http://clipboard.boks.internal. Off unless asked for. See proxy.ClipboardHostName.
+	ClipboardImage bool `json:"clipboard_image,omitempty"`
 
 	CADir    string `json:"ca_dir,omitempty"`
 	StateDir string `json:"state_dir,omitempty"`
@@ -799,7 +804,12 @@ func (s *Session) startProxy(spec Spec, engine *policy.Engine, logger io.Writer)
 		}
 	}
 
+	var clip clipboard.Reader
+	if spec.ClipboardImage {
+		clip = clipboard.New()
+	}
 	srv, err := proxy.New(proxy.Config{
+		Clipboard: clip,
 		Engine:    engine,
 		Injector:  injector,
 		CA:        authority,

@@ -347,6 +347,7 @@ boks create shell .
 | `--allow-host-port ints` |  | let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable) |
 | `--annotation stringArray` |  | extra OCI annotation KEY=VALUE passed to the runtime (repeatable) |
 | `--approve-kit-credentials` |  | approve the credentials a --kit asks for, for this run only, without asking |
+| `--clipboard-image` |  | let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it) |
 | `--clone` |  | keep guest writes off your disk: work on a git clone made inside the guest, with the host repository shared read-only at /run/sandbox/source |
 | `--cpus int` | `0` | vCPUs for the guest (0: all host CPUs) |
 | `--deny stringArray` |  | deny a destination, host[:ports] (repeatable); deny always wins |
@@ -788,6 +789,7 @@ boks policy check github.com:443
 | `--agent string` |  | include the allowlist this agent's definition carries (shell, pi-local, claude, codex, copilot, cursor, docker-agent, droid, gemini, kiro, opencode) |
 | `--allow stringArray` |  | allow a destination, host[:ports] (repeatable) |
 | `--allow-host-port ints` |  | let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable) |
+| `--clipboard-image` |  | let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it) |
 | `--deny stringArray` |  | deny a destination, host[:ports] (repeatable); deny always wins |
 | `--guest-credential stringArray` |  | what the guest holds instead: service=[ENV_NAME=]placeholder (repeatable) |
 | `--inject stringArray` |  | attach a credential: service@host[,host]=bearer\|basic[:user]\|header[:format] (repeatable) |
@@ -822,6 +824,7 @@ boks policy check http https://api.example.com/v1/items
 | `--agent string` |  | include the allowlist this agent's definition carries (shell, pi-local, claude, codex, copilot, cursor, docker-agent, droid, gemini, kiro, opencode) |
 | `--allow stringArray` |  | allow a destination, host[:ports] (repeatable) |
 | `--allow-host-port ints` |  | let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable) |
+| `--clipboard-image` |  | let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it) |
 | `--deny stringArray` |  | deny a destination, host[:ports] (repeatable); deny always wins |
 | `--guest-credential stringArray` |  | what the guest holds instead: service=[ENV_NAME=]placeholder (repeatable) |
 | `--inject stringArray` |  | attach a credential: service@host[,host]=bearer\|basic[:user]\|header[:format] (repeatable) |
@@ -856,6 +859,7 @@ boks policy check network api.example.com
 | `--agent string` |  | include the allowlist this agent's definition carries (shell, pi-local, claude, codex, copilot, cursor, docker-agent, droid, gemini, kiro, opencode) |
 | `--allow stringArray` |  | allow a destination, host[:ports] (repeatable) |
 | `--allow-host-port ints` |  | let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable) |
+| `--clipboard-image` |  | let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it) |
 | `--deny stringArray` |  | deny a destination, host[:ports] (repeatable); deny always wins |
 | `--guest-credential stringArray` |  | what the guest holds instead: service=[ENV_NAME=]placeholder (repeatable) |
 | `--inject stringArray` |  | attach a credential: service@host[,host]=bearer\|basic[:user]\|header[:format] (repeatable) |
@@ -1045,6 +1049,7 @@ Presets:
 | `--agent string` |  | include the allowlist this agent's definition carries (shell, pi-local, claude, codex, copilot, cursor, docker-agent, droid, gemini, kiro, opencode) |
 | `--allow stringArray` |  | allow a destination, host[:ports] (repeatable) |
 | `--allow-host-port ints` |  | let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable) |
+| `--clipboard-image` |  | let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it) |
 | `--deny stringArray` |  | deny a destination, host[:ports] (repeatable); deny always wins |
 | `--guest-credential stringArray` |  | what the guest holds instead: service=[ENV_NAME=]placeholder (repeatable) |
 | `--inject stringArray` |  | attach a credential: service@host[,host]=bearer\|basic[:user]\|header[:format] (repeatable) |
@@ -1261,6 +1266,7 @@ boks proxy --policy standard
 | `--allow stringArray` |  | allow a destination, host[:ports] (repeatable) |
 | `--allow-host-port ints` |  | let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable) |
 | `--ca string` |  | certificate authority directory (default: the one 'boks ca' uses) |
+| `--clipboard-image` |  | let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it) |
 | `--deny stringArray` |  | deny a destination, host[:ports] (repeatable); deny always wins |
 | `--guest-credential stringArray` |  | what the guest holds instead: service=[ENV_NAME=]placeholder (repeatable) |
 | `--inject stringArray` |  | attach a credential: service@host[,host]=bearer\|basic[:user]\|header[:format] (repeatable) |
@@ -1436,6 +1442,7 @@ boks run                              # a shell in the current directory
 | `--allow-host-port ints` |  | let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable) |
 | `--annotation stringArray` |  | extra OCI annotation KEY=VALUE passed to the runtime (repeatable) |
 | `--approve-kit-credentials` |  | approve the credentials a --kit asks for, for this run only, without asking |
+| `--clipboard-image` |  | let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it) |
 | `--clone` |  | keep guest writes off your disk: work on a git clone made inside the guest, with the host repository shared read-only at /run/sandbox/source |
 | `--cpus int` | `0` | vCPUs for the guest (0: all host CPUs) |
 | `--deny stringArray` |  | deny a destination, host[:ports] (repeatable); deny always wins |

@@ -171,6 +171,20 @@ Flags follow the usual conventions — `--long` with short forms for the common 
 ./bin/boks proxy --policy locked -v          # the same proxy, standalone, for anything
 ```
 
+### Pasting an image
+
+Claude Code and Copilot CLI read an image off the OS clipboard when you press paste, and a
+sandbox has none. `--clipboard-image` (or `BOKS_CLIPBOARD_IMAGE=1`) lets the sandbox read the
+image on your clipboard, through the proxy, as a PNG and nothing else. It is off by default
+because while it is on any process in the sandbox can read the image on your clipboard; see
+[the security model](docs/security-model.md). It applies to sandboxes started after the image is
+rebuilt with the `wl-paste`/`xclip` shims and the small Wayland clipboard server Copilot CLI reads
+(`images/base`).
+
+```bash
+./bin/boks run --clipboard-image claude
+```
+
 ### Credentials: the name is the configuration
 
 ```bash

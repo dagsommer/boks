@@ -598,6 +598,25 @@ forwards to `127.0.0.1:8080` on the host — the case it exists for is a model s
   sandbox never sees.
 
 What it does not bound is the service itself: the sandbox can send it anything it accepts.
+
+**The second exception is `--clipboard-image` (off by default; `BOKS_CLIPBOARD_IMAGE=1` sets it).**
+Pasting an image into Claude Code or Copilot CLI makes the agent read the operating system's
+clipboard, and a Linux guest has none. With the flag on, the proxy answers
+`http://clipboard.boks.internal/types` and `/image` itself, never dialling anything: it reads the
+host clipboard's image, converts it to PNG with the host's own tools (`osascript` and `sips` on
+macOS, PowerShell on Windows, `wl-paste` or `xclip` on Linux) and returns it. The guest has
+`wl-paste`, `xclip` and `xsel` shims (`images/base/boks-clipboard`) and a minimal read-only Wayland
+data-control server (`images/base/wayland-clip`, for Copilot CLI's native reader) that ask for it. What bounds it:
+
+- **Opt-in, and the cost is stated.** While it is on, *any* process in the sandbox can read the
+  image that is on the host clipboard at that moment, not only the agent you pasted into. That is
+  why it is off unless asked for, the same trade as sbx's `clipboard.imagePaste`.
+- **An image and nothing else.** Only a PNG is served, capped at 20 MiB; Boks checks the
+  signature and never decodes it. Text is never read, so a copied password is unreachable
+  through this whatever the guest asks for, and nothing the guest sends can write the host
+  clipboard (a non-GET is refused).
+- **Plain HTTP through the proxy only**, like the host name above: a `CONNECT` to it is refused.
+- **Recorded.** Each read is a decision in `boks policy log` with a byte count, never the content.
 Open a port only for a service you would let the agent use, and give that service an API key
 the sandbox does not hold.
 

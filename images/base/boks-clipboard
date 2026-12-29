@@ -1,0 +1,65 @@
+#!/bin/sh
+# wl-paste, xclip and xsel, as far as an agent uses them to paste an image.
+#
+# Claude Code reads an image off the clipboard by running one of these. A sandbox has no
+# display and no clipboard, so this asks the host through the proxy instead, which answers
+# http://clipboard.boks.internal only when the sandbox was started with --clipboard-image. When
+# it was not, the answer is an empty list of types, which is what a clipboard with no image on
+# it says, and the agent reports "no image" rather than an error.
+#
+# Only the image is served. Asking for text gets nothing, and nothing here writes the host's
+# clipboard: a copy is accepted and discarded, so an agent that copies does not fail.
+set -u
+
+base=http://clipboard.boks.internal
+me=$(basename "$0")
+
+fetch() { curl -fsS --max-time 15 "$base$1" 2>/dev/null; }
+
+types() { fetch /types; }
+
+# Print the clipboard in the type asked for, or nothing.
+emit() {
+	case "$1" in
+	image/png) fetch /image ;;
+	*) return 1 ;;
+	esac
+}
+
+case "$me" in
+wl-paste)
+	list=0 want=""
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+		-l | --list-types) list=1 ;;
+		-t | --type) shift; want=${1:-} ;;
+		--type=*) want=${1#--type=} ;;
+		esac
+		shift
+	done
+	if [ "$list" = 1 ]; then types; exit 0; fi
+	[ -n "$want" ] || { echo "boks: only an image can be pasted here; ask for --type image/png" >&2; exit 1; }
+	emit "$want" || exit 1
+	;;
+xclip)
+	out=0 want="" target=""
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+		-o | -out) out=1 ;;
+		-t | -target) shift; want=${1:-} ;;
+		esac
+		shift
+	done
+	if [ "$out" != 1 ]; then cat >/dev/null; exit 0; fi
+	if [ "$want" = TARGETS ]; then types; exit 0; fi
+	emit "$want" || exit 1
+	;;
+xsel)
+	# xsel is text only; there is never text to give.
+	exit 0
+	;;
+*)
+	echo "boks-clipboard: run as wl-paste, xclip or xsel" >&2
+	exit 2
+	;;
+esac

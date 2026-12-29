@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -32,6 +33,9 @@ type policyFlags struct {
 	// hostPorts are --allow-host-port: ports on the host's loopback the sandbox may reach,
 	// through the proxy only, as http://host.boks.internal:PORT.
 	hostPorts []int
+	// clipboardImage is --clipboard-image: the sandbox may read the host clipboard's image, which
+	// is what pasting an image into an agent in it needs. Off unless asked for.
+	clipboardImage bool
 	// noSecrets leaves the credential store out of this run entirely. A credential
 	// stored under a service's name applies without being named again — see
 	// credentialPlan — and this is how a sandbox is run without one.
@@ -96,6 +100,9 @@ func (f *policyFlags) register(fs *pflag.FlagSet) {
 	fs.StringArrayVar(&f.deny, "deny", nil, "deny a destination, host[:ports] (repeatable); deny always wins")
 	fs.IntSliceVar(&f.hostPorts, "allow-host-port", nil,
 		"let the sandbox reach a port on this machine's loopback as http://host.boks.internal:PORT, through the proxy only (repeatable)")
+	fs.BoolVar(&f.clipboardImage, "clipboard-image", os.Getenv("BOKS_CLIPBOARD_IMAGE") == "1",
+		"let the sandbox read the image on this machine's clipboard, so pasting an image into an agent works; "+
+			"any process in it can read that image for as long as this is on (default off; BOKS_CLIPBOARD_IMAGE=1 sets it)")
 	fs.StringArrayVar(&f.inject, "inject", nil,
 		"attach a credential: service@host[,host]=bearer|basic[:user]|header[:format] (repeatable)")
 	fs.StringArrayVar(&f.guest, "guest-credential", nil,

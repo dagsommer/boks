@@ -5,6 +5,13 @@
 # ship glibc-linked binaries with a floor as high as 2.39 on arm64), and — unlike
 # ubuntu:24.04 — it does not already occupy uid 1000 with a distro user, so `agent` can
 # have the uid the kit convention expects without deleting someone first.
+# The clipboard server is the only compiled thing in this image, so it gets a throwaway build
+# stage rather than a toolchain in the image everyone runs. Static, so it needs no libc.
+FROM golang:1.24 AS wayland-clip
+WORKDIR /src
+COPY wayland-clip/ .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /boks-wayland-clip .
+
 FROM debian:trixie-slim
 
 # ARG, not ENV: noninteractive is a property of this build, not of a sandbox someone later
@@ -206,7 +213,8 @@ RUN sed -i 's/^hosts:.*/hosts:          files myhostname dns/' /etc/nsswitch.con
 
 COPY --chmod=0755 prepare.d/ /etc/boks/prepare.d/
 
-COPY --chmod=0755 boks-install-ca boks-entrypoint boks-open boks-prepare /usr/local/bin/
+COPY --from=wayland-clip --chmod=0755 /boks-wayland-clip /usr/local/bin/boks-wayland-clip
+COPY --chmod=0755 boks-install-ca boks-entrypoint boks-open boks-prepare boks-clipboard /usr/local/bin/
 
 # The names a program reaches for when it wants a browser, all pointing at the one that says
 # there isn't one. xdg-open is the Linux convention and `open` is the macOS one, which agents
@@ -215,8 +223,17 @@ COPY --chmod=0755 boks-install-ca boks-entrypoint boks-open boks-prepare /usr/lo
 RUN set -eux; \
     ln -s boks-open /usr/local/bin/xdg-open; \
     ln -s boks-open /usr/local/bin/open; \
+    ln -s boks-clipboard /usr/local/bin/wl-paste; \
+    ln -s boks-clipboard /usr/local/bin/xclip; \
+    ln -s boks-clipboard /usr/local/bin/xsel; \
     mkdir -p /etc/boks/prepare.d
 ENV BROWSER=/usr/local/bin/boks-open
+
+# Where Copilot CLI looks for a clipboard: an absolute WAYLAND_DISPLAY needs no XDG_RUNTIME_DIR,
+# which a sandbox running as a foreign uid does not have. boks-wayland-clip listens here (started
+# by prepare.d/10-clipboard.sh) and answers from the host only when the sandbox has
+# --clipboard-image; otherwise the clipboard it shows is empty.
+ENV WAYLAND_DISPLAY=/tmp/boks-wayland/wayland-0
 
 # Node and Python carry their own trust stores and ignore the system one, so they need to be
 # pointed at a bundle explicitly. All three name the *system* bundle rather than the injected

@@ -86,6 +86,7 @@ import (
 	"time"
 
 	"github.com/dagsommer/boks/internal/ca"
+	"github.com/dagsommer/boks/internal/clipboard"
 	"github.com/dagsommer/boks/internal/policy"
 	"github.com/dagsommer/boks/internal/secret"
 )
@@ -142,6 +143,10 @@ type Config struct {
 	// HostPorts are the ports on the host's loopback this sandbox may reach as
 	// http://host.boks.internal:PORT. Empty means none. See HostName.
 	HostPorts []int
+
+	// Clipboard, when set, lets the sandbox read the host clipboard's image through
+	// http://clipboard.boks.internal. Nil is the default and means off. See ClipboardHostName.
+	Clipboard clipboard.Reader
 }
 
 const (
@@ -164,6 +169,9 @@ type Server struct {
 
 	mu     sync.Mutex
 	closed bool
+
+	// clip holds the most recent clipboard read; see ClipboardHostName.
+	clip clipboardCache
 }
 
 // New builds a Server.
@@ -263,6 +271,11 @@ func (s *Server) handleHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if isClipboard(target) {
+		s.handleClipboard(w, r, target)
+		return
+	}
+
 	// Plaintext HTTP is readable by everything on the path, Boks included. Recording it
 	// as a distinct flow keeps "we read this" true in the log without implying that a TLS
 	// session was broken to do it.
@@ -345,6 +358,14 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request) {
 
 	if isHost(target) {
 		s.handleHostTunnel(w, r, target)
+		return
+	}
+	if isClipboard(target) {
+		// The clipboard is answered as plain HTTP in an absolute-URI request; a tunnel to it
+		// would be a way to the host that the proxy could not read.
+		s.cfg.Engine.NoteRefused(policy.StageConnect, target, policy.ModeForward,
+			"the clipboard is offered over plain http:// only")
+		http.Error(w, "boks: the clipboard is offered over plain http:// only\n", http.StatusForbidden)
 		return
 	}
 

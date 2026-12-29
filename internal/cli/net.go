@@ -459,6 +459,7 @@ func (f *policyFlags) enforceSpec(ctx context.Context, name, address string, mod
 		OAuth:            oauth,
 		Publish:          publish,
 		HostPorts:        f.hostPorts,
+		ClipboardImage:   f.clipboardImage,
 		Intercept:        true,
 		CADir:            caDir(""),
 		StateDir:         policy.StateDir(),

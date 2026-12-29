@@ -30,6 +30,8 @@ build:
 
 test:
 	go test ./...
+	# The guest clipboard server is its own module (it is built inside the base image).
+	cd images/base/wayland-clip && go test .
 
 vet:
 	go vet ./...
